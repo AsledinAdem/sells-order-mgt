@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Desk — Interactive ER Diagram (Neon PostgreSQL)</title>
+<style>
+  :root {
+    --bg: #f6f3ed;
+    --ink: #1c1917;
+    --muted: #78716c;
+    --line: #e5ded2;
+    --brand: #b45309;
+    --soft: #fef3c7;
+    --panel: #fffdf9;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  button, input { font: inherit; }
+  .app { height: 100vh; display: flex; flex-direction: column; }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 12px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    display: grid; place-items: center;
+    width: 38px; height: 38px;
+    border-radius: 12px;
+    background: var(--ink); color: #fff;
+    font-size: 13px; font-weight: 700; letter-spacing: .04em;
+  }
+  .brand h1 { margin: 0; font-size: 16px; }
+  .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .search {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  }
+  .search input {
+    width: 220px; border: 0; outline: 0;
+    background: transparent; font-size: 13px;
+  }
+  .btn {
+    padding: 7px 11px;
+    background: #fff; border: 1px solid var(--line); border-radius: 9px;
+    font-size: 13px; cursor: pointer;
+  }
+  .btn:hover { background: #f5f1ea; }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .zoom-label { min-width: 44px; text-align: center; font-size: 12px; color: var(--muted); }
+  .hidden { display: none !important; }
+
+  .layout { position: relative; display: flex; flex: 1; min-height: 0; }
+  .viewport {
+    position: relative; flex: 1; min-width: 0;
+    overflow: hidden; cursor: grab;
+    background-image: radial-gradient(#d9d2c6 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  .viewport.grabbing { cursor: grabbing; }
+  .diagram {
+    position: absolute; left: 0; top: 0;
+    width: 1360px; height: 940px;
+    transform-origin: 0 0;
+  }
+  #links { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+
+  .table {
+    position: absolute;
+    background: #fff; border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(28,25,23,.07);
+    overflow: hidden; cursor: pointer;
+    outline: 2px solid transparent;
+    transition: box-shadow .15s, opacity .15s, outline-color .15s;
+  }
+  .table:hover { box-shadow: 0 10px 28px rgba(28,25,23,.13); }
+  .table.active { outline-color: var(--brand); }
+  .table.dim { opacity: .2; }
+  .table-head {
+    height: 38px; padding: 0 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--ink); color: #fff;
+    font: 600 13px var(--mono);
+  }
+  .count { font: 400 10px var(--mono); opacity: .65; }
+  .col {
+    height: 23px; padding: 0 10px;
+    display: flex; align-items: center; gap: 6px;
+    border-top: 1px solid #f3efe8; background: #fff;
+    font-size: 12px;
+  }
+  .col.match { background: var(--soft); }
+  .cname { font: 11.5px var(--mono); color: #292524; }
+  .ctype { margin-left: auto; font: 10.5px var(--mono); color: var(--muted); white-space: nowrap; }
+  .tag {
+    padding: 3px 4px; border-radius: 4px;
+    font-size: 9px; font-weight: 700; letter-spacing: .03em; line-height: 1;
+    border: 1px solid transparent;
+  }
+  .tag.pk { background: #fde68a; border-color: #f59e0b; color: #78350f; }
+  .tag.fk { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+  .tag.uq { background: #ede9fe; border-color: #c4b5fd; color: #5b21b6; }
+  .tag.null { background: #f5f5f4; border-color: #d6d3d1; color: #57534e; }
+
+  .rel { transition: opacity .15s; }
+  .rel.dim { opacity: .15; }
+  .rel .line { fill: none; stroke: #a8a29e; stroke-width: 1.6; }
+  .rel.active .line { stroke: var(--brand); stroke-width: 3; }
+  .rel .hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
+  .rel text {
+    font-size: 10.5px; fill: #57534e;
+    paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .rel .card { font-weight: 700; fill: var(--brand); }
+  .rel.active text { fill: var(--brand); }
+
+  .hint {
+    position: absolute; left: 16px; bottom: 16px;
+    padding: 7px 10px;
+    background: rgba(255,253,249,.92); border: 1px solid var(--line); border-radius: 9px;
+    font-size: 11px; color: var(--muted); pointer-events: none;
+  }
+  .legend {
+    position: absolute; right: 16px; bottom: 16px;
+    max-width: 310px; padding: 12px 14px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(28,25,23,.08); font-size: 12px;
+  }
+  .legend h3 {
+    margin: 0 0 8px; font-size: 10px; font-weight: 700;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+  }
+  .legend ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+  .legend li { display: flex; align-items: center; gap: 8px; }
+  .swatch {
+    display: inline-grid; place-items: center;
+    min-width: 30px; height: 18px; border-radius: 4px;
+    font-size: 9px; font-weight: 700;
+  }
+  .swatch.pk { background: #fde68a; color: #78350f; }
+  .swatch.fk { background: #dbeafe; color: #1e40af; }
+  .swatch.uq { background: #ede9fe; color: #5b21b6; }
+  .swatch.null { background: #f5f5f4; color: #57534e; }
+  .swatch.card { background: #fef3c7; color: #92400e; }
+
+  .panel {
+    width: 400px; flex: 0 0 400px;
+    padding: 20px; overflow-y: auto;
+    background: var(--panel); border-left: 1px solid var(--line);
+  }
+  .eyebrow {
+    margin: 0 0 4px; font-size: 10px; font-weight: 700;
+    letter-spacing: .16em; text-transform: uppercase; color: var(--brand);
+  }
+  .panel h2 { margin: 0 0 6px; font-size: 19px; }
+  .lead { margin: 0 0 16px; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+  .relcard, .tablecard {
+    width: 100%; text-align: left; cursor: pointer;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  }
+  .relcard { padding: 10px 12px; margin-bottom: 10px; }
+  .relcard:hover, .tablecard:hover { border-color: var(--brand); }
+  .relcard .top { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .pair { font: 11.5px var(--mono); }
+  .pill {
+    margin-left: auto; padding: 3px 7px; border-radius: 999px;
+    background: #fef3c7; color: #92400e; font-size: 10px; font-weight: 700;
+  }
+  .relcard p { margin: 7px 0 0; font-size: 12px; line-height: 1.6; color: #57534e; }
+  .tablecard { padding: 9px 11px; margin-bottom: 8px; font-size: 12px; }
+  .cols-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11.5px; }
+  .cols-table th, .cols-table td { padding: 5px 6px; text-align: left; border-bottom: 1px solid var(--line); }
+  .cols-table th { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .cols-table td:first-child { font-family: var(--mono); }
+  .note {
+    padding: 10px 12px; border-radius: 10px;
+    background: #fef3c7; border: 1px solid #fcd34d;
+    color: #78350f; font-size: 12px; line-height: 1.6;
+  }
+  .section-title {
+    margin: 22px 0 10px; font-size: 11px; font-weight: 700;
+    letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+  }
+  @media (max-width: 900px) {
+    .panel { position: absolute; right: 0; top: 0; bottom: 0; width: 340px; flex-basis: 340px; box-shadow: -8px 0 24px rgba(0,0,0,.08); }
+    .search input { width: 150px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">OD</span>
+      <div>
+        <h1>Order Desk — ER Diagram</h1>
+        <p>Neon PostgreSQL schema · interactive reference</p>
+      </div>
+    </div>
+    <div class="tools">
+      <label class="search">
+        <span aria-hidden="true">⌕</span>
+        <input id="search" type="search" placeholder="Find table or column…" autocomplete="off" aria-label="Find table or column">
+      </label>
+      <button class="btn" id="zoomOut" aria-label="Zoom out">−</button>
+      <span class="zoom-label" id="zoomLabel">100%</span>
+      <button class="btn" id="zoomIn" aria-label="Zoom in">+</button>
+      <button class="btn" id="fit">Fit</button>
+      <button class="btn" id="reset">Reset view</button>
+      <button class="btn" id="toggleLegend">Legend</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="viewport" id="viewport" aria-label="Interactive entity relationship diagram">
+      <div class="diagram" id="diagram">
+        <svg id="links" width="1360" height="940" viewBox="0 0 1360 940" aria-hidden="true"></svg>
+      </div>
+      <div class="hint">Drag to pan · Ctrl/⌘ + wheel to zoom · click a table or a relationship line for details</div>
+      <aside class="legend" id="legend">
+        <h3>Legend</h3>
+        <ul>
+          <li><span class="swatch pk">PK</span> Primary key</li>
+          <li><span class="swatch fk">FK</span> Foreign key</li>
+          <li><span class="swatch uq">UQ</span> Unique</li>
+          <li><span class="swatch null">NULL</span> Optional value</li>
+          <li><span class="swatch card">1 · N</span> One-to-many</li>
+          <li><span class="swatch card">1 · 1</span> One-to-one</li>
+          <li><span class="swatch card">0..N</span> Optional many (nullable FK)</li>
+        </ul>
+        <p style="margin:9px 0 0;color:#78716c;font-size:11px;line-height:1.5">Orders copy the product name and price into snapshot columns, so deleting a product never changes order history.</p>
+      </aside>
+    </section>
+
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const svgNS = "http://www.w3.org/2000/svg";
+
+  const rawTables = [
+    {
+      id: "users", name: "users", x: 540, y: 40, w: 280,
+      purpose: "Identity owner for every workspace. Used by Auth.js and as the tenant boundary for all other tables.",
+      columns: [
+        { name: "id", type: "uuid", tags: ["PK"], note: "gen_random_uuid()" },
+        { name: "email", type: "citext", tags: ["UQ"], note: "Case-insensitive login email" },
+        { name: "name", type: "text", tags: [], note: "Display name" },
+        { name: "password_hash", type: "text", tags: ["NULL"], note: "Present only for credentials users; OAuth-only users have NULL" },
+        { name: "image", type: "text", tags: ["NULL"], note: "Optional avatar URL from the identity provider" },
+        { name: "created_at", type: "timestamptz", tags: [], note: "Row creation time" },
+        { name: "updated_at", type: "timestamptz", tags: [], note: "Last update time" }
+      ]
+    },
+    {
+      id: "accounts", name: "accounts", x: 80, y: 40, w: 280,
+      purpose: "Auth.js OAuth links for Google, Microsoft, and Apple. One user can have several linked identities.",
+      columns: [
+        { name: "id", type: "uuid", tags: ["PK"], note: "gen_random_uuid()" },
+        { name: "user_id", type: "uuid", tags: ["FK"], note: "→ users.id ON DELETE CASCADE" },
+        { name: "provider", type: "text", tags: [], note: "Auth.js provider id" },
+        { name: "provider_account_id", type: "text", tags: [], note: "UserId returned by the provider" },
+        { name: "type", type: "text", tags: [], note: "oauth | email | credentials" },
+        { name: "access_token", type: "text", tags: ["NULL"], note: "Encrypted at rest" },
+        { name: "refresh_token", type: "text", tags: ["NULL"], note: "Encrypted at rest" },
+        { name: "expires_at", type: "integer", tags: ["NULL"], note: "Unix epoch seconds" },
+        { name: "created_at", type: "timestamptz", tags: [], note: "Row creation time" },
+        { name: "updated_at", type: "timestamptz", tags: [], note: "Last update time" }
+      ],
+      constraints: "UNIQUE (provider, provider_account_id)"
+    },
+    {
+      id: "sessions", name: "sessions", x: 80, y: 340, w: 280,
+      purpose: "Database-backed Auth.js sessions, one row per signed-in browser or device.",
+      columns: [
+        { name: "session_token", type: "text", tags: ["PK"], note: "Hashed token stored in the cookie" },
+        { name: "user_id", type: "uuid", tags: ["FK"], note: "→ users.id ON DELETE CASCADE" },
+        { name: "expires", type: "timestamptz", tags: [], note: "Session expiry" },
+        { name: "created_at", type: "timestamptz", tags: [], note: "Row creation time" },
+        { name: "updated_at", type: "timestamptz", tags: [], note: "Last update time" }
+      ]
+    },
+    {
+      id: "workspace_settings", name: "workspace_settings", x: 80, y: 525, w: 280,
+      purpose: "Per-user workspace preferences: company name, display name, currency, and time zone.",
+      columns: [
+        { name: "user_id", type: "uuid", tags: ["PK", "FK"], note: "→ users.id ON DELETE CASCADE; also the primary key" },
+        { name: "company_name", type: "text", tags: [], note: "Shown in the dashboard header" },
+        { name: "display_name", type: "text", tags: [], note: "Name shown for the signed-in user" },
+        { name: "currency", type: "text", tags: [], note: "ISO 4217 code, e.g. USD" },
+        { name: "time_zone", type: "text", tags: [], note: "IANA time zone, e.g. Africa/Lagos" },
+        { name: "created_at", type: "timestamptz", tags: [], note: "Row creation time" },
+        { name: "updated_at", type: "timestamptz", tags: [], note: "Last update time" }
+      ]
+    },
+    {
+      id: "verification_tokens", name: "verification_tokens", x: 80, y: 760, w: 280,
+      purpose: "Short-lived Auth.js tokens for email verification and password reset. Deliberately has no user foreign key.",
+      columns: [
+        { name: "identifier", type: "text", tags: ["PK"], note: "Part of composite primary key; usually the email" },
+        { name: "token", type: "text", tags: ["PK"], note: "Part of composite primary key; hashed token" },
+        { name: "expires", type: "timestamptz", tags: [], note: "Token expiry; expired rows are cleaned up" }
+      ],
+      constraints: "PRIMARY KEY (identifier, token)"
+    },
+    {
+      id: "products", name: "products", x: 940, y: 40, w: 280,
+      purpose: "The user's private candle catalog. Stores starting stock; available stock is derived from current orders.",
+      columns: [
+        { name: "id", type: "uuid", tags: ["PK"], note: "gen_random_uuid()" },
+        { name: "user_id", type: "uuid", tags: ["FK"], note: "→ users.id ON DELETE CASCADE" },
+        { name: "name", type: "text", tags: [], note: "Product title" },
+        { name: "scent", type: "text", tags: [], note: "Scent or style description" },
+        { name: "price", type: "numeric(10,2)", tags: [], note: "Default unit price" },
+        { name: "starting_stock", type: "integer", tags: [], note: "Starting quantity; CHECK (>= 0)" },
+        { name: "created_at", type: "timestamptz", tags: [], note: "Row creation time" },
+        { name: "updated_at", type: "timestamptz", tags: [], note: "Last update time" }
+      ]
+    },
+    {
+      id: "orders", name: "orders", x: 940, y: 330, w: 280,
+      purpose: "One sale of one product. Product name and price are snapshotted so history survives product deletion or price changes.",
+      columns: [
+        { name: "id", type: "uuid", tags: ["PK"], note: "gen_random_uuid()" },
+        { name: "order_number", type: "text", tags: ["UQ"], note: "Human-facing id, e.g. ORD-1065" },
+        { name: "user_id", type: "uuid", tags: ["FK"], note: "→ users.id ON DELETE CASCADE" },
+        { name: "product_id", type: "uuid", tags: ["FK", "NULL"], note: "→ products.id ON DELETE SET NULL" },
+        { name: "product_name_snapshot", type: "text", tags: [], note: "Immutable product name at order time" },
+        { name: "unit_price_snapshot", type: "numeric(10,2)", tags: [], note: "Immutable price at order time" },
+        { name: "quantity", type: "integer", tags: [], note: "CHECK (quantity > 0); capped by available stock" },
+        { name: "status", type: "text", tags: [], note: "CHECK in pending | preparing | delivered" },
+        { name: "customer_name", type: "text", tags: [], note: "Order contact name" },
+        { name: "email", type: "text", tags: [], note: "Order contact email" },
+        { name: "country_iso", type: "text", tags: [], note: "ISO 3166-1 alpha-2 code" },
+        { name: "phone", type: "text", tags: [], note: "Local phone number" },
+        { name: "created_at", type: "timestamptz", tags: [], note: "Order date; newest first" },
+        { name: "updated_at", type: "timestamptz", tags: [], note: "Last update time" }
+      ],
+      constraints: "UNIQUE (order_number)"
+    }
+  ];
+
+  const tables = rawTables.map(function (t) {
+    return Object.assign({}, t, { h: 38 + t.columns.length * 23 });
+  });
+  const tableById = {};
+  tables.forEach(function (t) { tableById[t.id] = t; });
+
+  const relations = [
+    {
+      id: "users-accounts", from: "users", to: "accounts",
+      fromSide: "left", toSide: "right", fromOffset: -52, toOffset: 0,
+      cardFrom: "1", cardTo: "N", pair: "1 : N", label: "OAuth identities",
+      paragraph: "A user can link many OAuth identities — Google, Microsoft, and Apple — while a credentials-only demo user may have none. accounts.user_id is required and references users.id with ON DELETE CASCADE, so deleting a user removes their linked accounts. The pair (provider, provider_account_id) is unique, which prevents the same external identity from being attached to more than one user."
+    },
+    {
+      id: "users-sessions", from: "users", to: "sessions",
+      fromSide: "left", toSide: "right", fromOffset: 0, toOffset: 0,
+      cardFrom: "1", cardTo: "N", pair: "1 : N", label: "active sessions",
+      paragraph: "Each user may have many active sessions, typically one per browser or device, and each session belongs to exactly one user. sessions.user_id is required with ON DELETE CASCADE; session_token is the primary key that Auth.js resolves from the cookie to identify the current user. Expired sessions are removed by cleanup rather than by application logic."
+    },
+    {
+      id: "users-workspace_settings", from: "users", to: "workspace_settings",
+      fromSide: "left", toSide: "right", fromOffset: 52, toOffset: 0,
+      cardFrom: "1", cardTo: "1", pair: "1 : 1", label: "workspace settings",
+      paragraph: "Every user owns exactly one workspace settings row, created on first run. workspace_settings.user_id is simultaneously the primary key and a foreign key to users.id with ON DELETE CASCADE, so the database itself enforces the one-to-one relationship. Company name, display name, currency, and time zone are therefore always scoped to a single user and cannot be orphaned."
+    },
+    {
+      id: "users-products", from: "users", to: "products",
+      fromSide: "right", toSide: "left", fromOffset: -42, toOffset: 0,
+      cardFrom: "1", cardTo: "N", pair: "1 : N", label: "product catalog",
+      paragraph: "A user builds a private catalog and may add many products; each product belongs to one user. products.user_id is required with ON DELETE CASCADE, so removing a user removes their catalog. starting_stock is the session starting quantity — available stock is calculated by subtracting quantities reserved by current orders — which is why no separate stock-movement table is needed for this phase."
+    },
+    {
+      id: "users-orders", from: "users", to: "orders",
+      fromSide: "right", toSide: "left", fromOffset: 52, toOffset: 0,
+      cardFrom: "1", cardTo: "N", pair: "1 : N", label: "places orders",
+      paragraph: "A user can place many orders and each order belongs to exactly one user. orders.user_id is required with ON DELETE CASCADE, so every list query can be scoped to the owner and row-level security can be applied safely. order_number is unique while the uuid primary key stays internal, giving stable human-facing identifiers such as ORD-1065."
+    },
+    {
+      id: "products-orders", from: "products", to: "orders",
+      fromSide: "bottom", toSide: "top", fromOffset: 0, toOffset: 0,
+      cardFrom: "1", cardTo: "0..N", pair: "1 : 0..N", label: "ordered on",
+      paragraph: "A product can appear on many orders, but each order references at most one product. orders.product_id is nullable with ON DELETE SET NULL: when a product is deleted, existing orders keep product_name_snapshot and unit_price_snapshot so historical totals never change, and the order remains editable with an Unavailable product. New orders only offer products whose derived available stock is greater than zero."
+    }
+  ];
+  const relationById = {};
+  relations.forEach(function (r) { relationById[r.id] = r; });
+
+  const diagram = document.getElementById("diagram");
+  const links = document.getElementById("links");
+  const panel = document.getElementById("panel");
+  const search = document.getElementById("search");
+  const viewport = document.getElementById("viewport");
+  const legend = document.getElementById("legend");
+  const zoomLabel = document.getElementById("zoomLabel");
+
+  let scale = 1, tx = 0, ty = 0;
+  let dragging = false, didDrag = false;
+  let startX = 0, startY = 0, startTx = 0, startTy = 0;
+
+  function tagsHtml(tags) {
+    return tags.map(function (tag) {
+      return '<span class="tag ' + tag.toLowerCase() + '">' + tag + "</span>";
+    }).join("");
+  }
+
+  function renderTables() {
+    tables.forEach(function (t) {
+      const el = document.createElement("div");
+      el.className = "table";
+      el.dataset.table = t.id;
+      el.tabIndex = 0;
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-label", "Table " + t.name);
+      el.style.left = t.x + "px";
+      el.style.top = t.y + "px";
+      el.style.width = t.w + "px";
+      el.innerHTML =
+        '<div class="table-head"><span>' + t.name + '</span><span class="count">' + t.columns.length + " cols</span></div>" +
+        '<div class="cols">' + t.columns.map(function (c) {
+          return '<div class="col" data-col="' + c.name + '" title="' + (c.note || "") + '">' +
+            '<span class="cname">' + c.name + "</span>" +
+            tagsHtml(c.tags) +
+            '<span class="ctype">' + c.type + "</span></div>";
+        }).join("") + "</div>";
+      el.addEventListener("click", function () {
+        if (didDrag) return;
+        showTable(t.id);
+      });
+      el.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          showTable(t.id);
+        }
+      });
+      diagram.appendChild(el);
+    });
+  }
+
+  function anchor(table, side, offset) {
+    offset = offset || 0;
+    if (side === "left") return { x: table.x, y: table.y + table.h / 2 + offset };
+    if (side === "right") return { x: table.x + table.w, y: table.y + table.h / 2 + offset };
+    if (side === "top") return { x: table.x + table.w / 2 + offset, y: table.y };
+    return { x: table.x + table.w / 2 + offset, y: table.y + table.h };
+  }
+
+  function direction(side) {
+    if (side === "left") return [-1, 0];
+    if (side === "right") return [1, 0];
+    if (side === "top") return [0, -1];
+    return [0, 1];
+  }
+
+  function pathBetween(a, b, fromSide, toSide) {
+    const d1 = direction(fromSide), d2 = direction(toSide);
+    const c1x = a.x + d1[0] * 70, c1y = a.y + d1[1] * 70;
+    const c2x = b.x + d2[0] * 70, c2y = b.y + d2[1] * 70;
+    return "M " + a.x + " " + a.y + " C " + c1x + " " + c1y + ", " + c2x + " " + c2y + ", " + b.x + " " + b.y;
+  }
+
+  function svgText(group, point, text, className) {
+    const node = document.createElementNS(svgNS, "text");
+    node.setAttribute("x", point.x);
+    node.setAttribute("y", point.y);
+    node.setAttribute("text-anchor", "middle");
+    node.setAttribute("dominant-baseline", "middle");
+    node.setAttribute("class", className);
+    node.textContent = text;
+    group.appendChild(node);
+  }
+
+  function renderRelations() {
+    relations.forEach(function (r) {
+      const from = tableById[r.from], to = tableById[r.to];
+      const a = anchor(from, r.fromSide, r.fromOffset);
+      const b = anchor(to, r.toSide, r.toOffset);
+      const path = pathBetween(a, b, r.fromSide, r.toSide);
+
+      const group = document.createElementNS(svgNS, "g");
+      group.setAttribute("class", "rel");
+      group.dataset.rel = r.id;
+
+      const line = document.createElementNS(svgNS, "path");
+      line.setAttribute("d", path);
+      line.setAttribute("class", "line");
+      group.appendChild(line);
+
+      const hit = document.createElementNS(svgNS, "path");
+      hit.setAttribute("d", path);
+      hit.setAttribute("class", "hit");
+      hit.addEventListener("click", function (event) {
+        event.stopPropagation();
+        if (didDrag) return;
+        showRelation(r.id);
+      });
+      group.appendChild(hit);
+
+      const d1 = direction(r.fromSide), d2 = direction(r.toSide);
+      const vertical = r.fromSide === "top" || r.fromSide === "bottom" || r.toSide === "top" || r.toSide === "bottom";
+      svgText(group, { x: a.x + d1[0] * 26, y: a.y + d1[1] * 26 }, r.cardFrom, "card");
+      svgText(group, { x: b.x + d2[0] * 26, y: b.y + d2[1] * 26 }, r.cardTo, "card");
+      svgText(
+        group,
+        vertical
+          ? { x: (a.x + b.x) / 2 + 58, y: (a.y + b.y) / 2 }
+          : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 10 },
+        r.label,
+        "label"
+      );
+
+      links.appendChild(group);
+    });
+  }
+
+  function clearHighlight() {
+    tables.forEach(function (t) {
+      const el = diagram.querySelector('[data-table="' + t.id + '"]');
+      if (el) { el.classList.remove("active", "dim"); }
+    });
+    relations.forEach(function (r) {
+      const el = links.querySelector('[data-rel="' + r.id + '"]');
+      if (el) { el.classList.remove("active", "dim"); }
+    });
+    diagram.querySelectorAll(".col.match").forEach(function (el) { el.classList.remove("match"); });
+  }
+
+  function setActiveTable(id, dimOthers) {
+    const el = diagram.querySelector('[data-table="' + id + '"]');
+    if (el) el.classList.add("active");
+    if (dimOthers) {
+      tables.forEach(function (t) {
+        if (t.id !== id) {
+          const other = diagram.querySelector('[data-table="' + t.id + '"]');
+          if (other) other.classList.add("dim");
+        }
+      });
+    }
+  }
+
+  function setActiveRelation(id, dimOthers) {
+    const el = links.querySelector('[data-rel="' + id + '"]');
+    if (el) el.classList.add("active");
+    if (dimOthers) {
+      relations.forEach(function (r) {
+        if (r.id !== id) {
+          const other = links.querySelector('[data-rel="' + r.id + '"]');
+          if (other) other.classList.add("dim");
+        }
+      });
+    }
+  }
+
+  function relationCard(r) {
+    return '<button class="relcard" data-action="rel" data-id="' + r.id + '">' +
+      '<span class="top"><span class="pair">' + tableById[r.from].name + " → " + tableById[r.to].name +
+      '</span><span class="pill">' + r.pair + "</span></span>" +
+      "<p>" + r.paragraph + "</p></button>";
+  }
+
+  function showOverview() {
+    clearHighlight();
+    panel.innerHTML =
+      '<p class="eyebrow">Schema guide</p>' +
+      "<h2>Relationships</h2>" +
+      '<p class="lead">Click any table or relationship line in the diagram to focus it. Each relation below explains its purpose, cardinality, keys, and delete behaviour.</p>' +
+      relations.map(relationCard).join("") +
+      '<div class="section-title">Standalone table</div>' +
+      '<div class="note"><strong>verification_tokens</strong> has no foreign key. Auth.js looks it up by (identifier, token) before a user exists, so it is intentionally unrelated to users.</div>' +
+      '<div class="section-title">Conventions</div>' +
+      '<p class="lead">Use gen_random_uuid() for uuid keys, citext for email, numeric(10,2) for money, timestamptz for dates, and indexes on (user_id, created_at DESC). Orders keep immutable product name and price snapshots.</p>';
+  }
+
+  function showTable(id) {
+    clearHighlight();
+    const t = tableById[id];
+    const related = relations.filter(function (r) { return r.from === id || r.to === id; });
+    setActiveTable(id, true);
+    related.forEach(function (r) { setActiveRelation(r.id, false); });
+    relations.forEach(function (r) {
+      if (related.indexOf(r) === -1) {
+        const el = links.querySelector('[data-rel="' + r.id + '"]');
+        if (el) el.classList.add("dim");
+      }
+    });
+    panel.innerHTML =
+      '<button class="btn" data-action="overview">← All relationships</button>' +
+      '<p class="eyebrow" style="margin-top:16px">Table</p>' +
+      "<h2>" + t.name + "</h2>" +
+      '<p class="lead">' + t.purpose + "</p>" +
+      (t.constraints ? '<div class="note">' + t.constraints + "</div>" : "") +
+      '<div class="section-title">Columns</div>' +
+      '<table class="cols-table"><thead><tr><th>Column</th><th>Type</th><th>Keys</th></tr></thead><tbody>' +
+      t.columns.map(function (c) {
+        return "<tr><td>" + c.name + "</td><td>" + c.type + "</td><td>" + (c.tags.join(" · ") || "—") + "</td></tr>";
+      }).join("") +
+      "</tbody></table>" +
+      '<p class="lead" style="margin-top:10px;font-size:11.5px">Hover a column in the diagram for its note.</p>' +
+      '<div class="section-title">Relationships</div>' +
+      related.map(relationCard).join("");
+  }
+
+  function showRelation(id) {
+    clearHighlight();
+    const r = relationById[id];
+    setActiveRelation(id, true);
+    setActiveTable(r.from, false);
+    setActiveTable(r.to, false);
+    tables.forEach(function (t) {
+      if (t.id !== r.from && t.id !== r.to) {
+        const el = diagram.querySelector('[data-table="' + t.id + '"]');
+        if (el) el.classList.add("dim");
+      }
+    });
+    panel.innerHTML =
+      '<button class="btn" data-action="overview">← All relationships</button>' +
+      '<p class="eyebrow" style="margin-top:16px">Relationship ' + r.pair + "</p>" +
+      "<h2>" + tableById[r.from].name + " → " + tableById[r.to].name + "</h2>" +
+      '<p class="lead">' + r.label + "</p>" +
+      '<div class="note">' + r.paragraph + "</div>" +
+      '<div class="section-title">Endpoints</div>' +
+      '<button class="tablecard" data-action="table" data-id="' + r.from + '">' + tableById[r.from].name + " · " + r.cardFrom + "</button>" +
+      '<button class="tablecard" data-action="table" data-id="' + r.to + '">' + tableById[r.to].name + " · " + r.cardTo + "</button>";
+  }
+
+  panel.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    const action = button.dataset.action;
+    if (action === "overview") showOverview();
+    if (action === "rel") showRelation(button.dataset.id);
+    if (action === "table") showTable(button.dataset.id);
+  });
+
+  search.addEventListener("input", function () {
+    const query = search.value.trim().toLowerCase();
+    clearHighlight();
+    if (!query) return;
+    const matched = {};
+    tables.forEach(function (t) {
+      const el = diagram.querySelector('[data-table="' + t.id + '"]');
+      const nameMatch = t.name.toLowerCase().indexOf(query) !== -1;
+      const columnMatches = t.columns.filter(function (c) {
+        return c.name.toLowerCase().indexOf(query) !== -1 || c.type.toLowerCase().indexOf(query) !== -1;
+      });
+      if (nameMatch || columnMatches.length) {
+        matched[t.id] = true;
+        if (el) el.classList.add("active");
+        columnMatches.forEach(function (c) {
+          const column = el && el.querySelector('[data-col="' + c.name + '"]');
+          if (column) column.classList.add("match");
+        });
+      } else if (el) {
+        el.classList.add("dim");
+      }
+    });
+    relations.forEach(function (r) {
+      if (!matched[r.from] || !matched[r.to]) {
+        const el = links.querySelector('[data-rel="' + r.id + '"]');
+        if (el) el.classList.add("dim");
+      }
+    });
+  });
+
+  function applyTransform() {
+    diagram.style.transform = "translate(" + tx + "px, " + ty + "px) scale(" + scale + ")";
+    zoomLabel.textContent = Math.round(scale * 100) + "%";
+  }
+
+  function zoomAt(px, py, factor) {
+    const next = Math.min(2, Math.max(0.4, scale * factor));
+    const ratio = next / scale;
+    tx = px - (px - tx) * ratio;
+    ty = py - (py - ty) * ratio;
+    scale = next;
+    applyTransform();
+  }
+
+  function zoomCenter(factor) {
+    const rect = viewport.getBoundingClientRect();
+    zoomAt(rect.width / 2, rect.height / 2, factor);
+  }
+
+  function fitToView() {
+    const rect = viewport.getBoundingClientRect();
+    const padding = 28;
+    const next = Math.min(
+      (rect.width - padding * 2) / 1360,
+      (rect.height - padding * 2) / 940,
+      1
+    );
+    scale = Math.max(0.35, next);
+    tx = (rect.width - 1360 * scale) / 2;
+    ty = (rect.height - 940 * scale) / 2;
+    applyTransform();
+  }
+
+  document.getElementById("zoomIn").addEventListener("click", function () { zoomCenter(1.15); });
+  document.getElementById("zoomOut").addEventListener("click", function () { zoomCenter(1 / 1.15); });
+  document.getElementById("fit").addEventListener("click", fitToView);
+  document.getElementById("reset").addEventListener("click", function () {
+    scale = 1; tx = 0; ty = 0; applyTransform();
+  });
+  document.getElementById("toggleLegend").addEventListener("click", function () {
+    legend.classList.toggle("hidden");
+  });
+
+  viewport.addEventListener("wheel", function (event) {
+    event.preventDefault();
+    if (event.ctrlKey || event.metaKey) {
+      const rect = viewport.getBoundingClientRect();
+      zoomAt(event.clientX - rect.left, event.clientY - rect.top, event.deltaY < 0 ? 1.1 : 0.9);
+    } else {
+      tx -= event.deltaX;
+      ty -= event.deltaY;
+      applyTransform();
+    }
+  }, { passive: false });
+
+  viewport.addEventListener("pointerdown", function (event) {
+    if (event.target.closest("button, input")) return;
+    dragging = true;
+    didDrag = false;
+    startX = event.clientX;
+    startY = event.clientY;
+    startTx = tx;
+    startTy = ty;
+    viewport.classList.add("grabbing");
+    try { viewport.setPointerCapture(event.pointerId); } catch (error) { /* no capture */ }
+  });
+
+  viewport.addEventListener("pointermove", function (event) {
+    if (!dragging) return;
+    const dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+    if (Math.abs(dx) + Math.abs(dy) > 4) didDrag = true;
+    if (didDrag) {
+      tx = startTx + dx;
+      ty = startTy + dy;
+      applyTransform();
+    }
+  });
+
+  function endDrag(event) {
+    if (!dragging) return;
+    dragging = false;
+    viewport.classList.remove("grabbing");
+    try { viewport.releasePointerCapture(event.pointerId); } catch (error) { /* no capture */ }
+    window.setTimeout(function () { didDrag = false; }, 0);
+  }
+  viewport.addEventListener("pointerup", endDrag);
+  viewport.addEventListener("pointercancel", endDrag);
+
+  renderTables();
+  renderRelations();
+  fitToView();
+  showOverview();
+  if (viewport.getBoundingClientRect().width < 720) legend.classList.add("hidden");
+})();
+</script>
+</body>
+</html>
