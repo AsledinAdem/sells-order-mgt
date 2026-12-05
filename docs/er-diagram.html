@@ -1,9 +1,9 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Order Desk — Interactive ER Diagram (Neon PostgreSQL)</title>
+<title>Order Desk â€” Interactive ER Diagram (Neon PostgreSQL)</title>
 <style>
   :root {
     --bg: #f6f3ed;
@@ -211,16 +211,16 @@
     <div class="brand">
       <span class="logo">OD</span>
       <div>
-        <h1>Order Desk — ER Diagram</h1>
-        <p>Neon PostgreSQL schema · interactive reference</p>
+        <h1>Order Desk â€” ER Diagram</h1>
+        <p>Neon PostgreSQL schema Â· interactive reference</p>
       </div>
     </div>
     <div class="tools">
       <label class="search">
-        <span aria-hidden="true">⌕</span>
-        <input id="search" type="search" placeholder="Find table or column…" autocomplete="off" aria-label="Find table or column">
+        <span aria-hidden="true">âŒ•</span>
+        <input id="search" type="search" placeholder="Find table or columnâ€¦" autocomplete="off" aria-label="Find table or column">
       </label>
-      <button class="btn" id="zoomOut" aria-label="Zoom out">−</button>
+      <button class="btn" id="zoomOut" aria-label="Zoom out">âˆ’</button>
       <span class="zoom-label" id="zoomLabel">100%</span>
       <button class="btn" id="zoomIn" aria-label="Zoom in">+</button>
       <button class="btn" id="fit">Fit</button>
@@ -234,7 +234,7 @@
       <div class="diagram" id="diagram">
         <svg id="links" width="1360" height="940" viewBox="0 0 1360 940" aria-hidden="true"></svg>
       </div>
-      <div class="hint">Drag to pan · Ctrl/⌘ + wheel to zoom · click a table or a relationship line for details</div>
+      <div class="hint">Drag to pan Â· Ctrl/âŒ˜ + wheel to zoom Â· click a table or a relationship line for details</div>
       <aside class="legend" id="legend">
         <h3>Legend</h3>
         <ul>
@@ -242,8 +242,8 @@
           <li><span class="swatch fk">FK</span> Foreign key</li>
           <li><span class="swatch uq">UQ</span> Unique</li>
           <li><span class="swatch null">NULL</span> Optional value</li>
-          <li><span class="swatch card">1 · N</span> One-to-many</li>
-          <li><span class="swatch card">1 · 1</span> One-to-one</li>
+          <li><span class="swatch card">1 Â· N</span> One-to-many</li>
+          <li><span class="swatch card">1 Â· 1</span> One-to-one</li>
           <li><span class="swatch card">0..N</span> Optional many (nullable FK)</li>
         </ul>
         <p style="margin:9px 0 0;color:#78716c;font-size:11px;line-height:1.5">Orders copy the product name and price into snapshot columns, so deleting a product never changes order history.</p>
@@ -276,10 +276,10 @@
     },
     {
       id: "accounts", name: "accounts", x: 80, y: 40, w: 280,
-      purpose: "Auth.js OAuth links for Google, Microsoft, and Apple. One user can have several linked identities.",
+      purpose: "Auth.js OAuth links for Google. One user can have several linked identities.",
       columns: [
         { name: "id", type: "uuid", tags: ["PK"], note: "gen_random_uuid()" },
-        { name: "user_id", type: "uuid", tags: ["FK"], note: "→ users.id ON DELETE CASCADE" },
+        { name: "user_id", type: "uuid", tags: ["FK"], note: "â†’ users.id ON DELETE CASCADE" },
         { name: "provider", type: "text", tags: [], note: "Auth.js provider id" },
         { name: "provider_account_id", type: "text", tags: [], note: "UserId returned by the provider" },
         { name: "type", type: "text", tags: [], note: "oauth | email | credentials" },
@@ -296,7 +296,7 @@
       purpose: "Database-backed Auth.js sessions, one row per signed-in browser or device.",
       columns: [
         { name: "session_token", type: "text", tags: ["PK"], note: "Hashed token stored in the cookie" },
-        { name: "user_id", type: "uuid", tags: ["FK"], note: "→ users.id ON DELETE CASCADE" },
+        { name: "user_id", type: "uuid", tags: ["FK"], note: "â†’ users.id ON DELETE CASCADE" },
         { name: "expires", type: "timestamptz", tags: [], note: "Session expiry" },
         { name: "created_at", type: "timestamptz", tags: [], note: "Row creation time" },
         { name: "updated_at", type: "timestamptz", tags: [], note: "Last update time" }
@@ -306,7 +306,7 @@
       id: "workspace_settings", name: "workspace_settings", x: 80, y: 525, w: 280,
       purpose: "Per-user workspace preferences: company name, display name, currency, and time zone.",
       columns: [
-        { name: "user_id", type: "uuid", tags: ["PK", "FK"], note: "→ users.id ON DELETE CASCADE; also the primary key" },
+        { name: "user_id", type: "uuid", tags: ["PK", "FK"], note: "â†’ users.id ON DELETE CASCADE; also the primary key" },
         { name: "company_name", type: "text", tags: [], note: "Shown in the dashboard header" },
         { name: "display_name", type: "text", tags: [], note: "Name shown for the signed-in user" },
         { name: "currency", type: "text", tags: [], note: "ISO 4217 code, e.g. USD" },
@@ -330,7 +330,7 @@
       purpose: "The user's private candle catalog. Stores starting stock; available stock is derived from current orders.",
       columns: [
         { name: "id", type: "uuid", tags: ["PK"], note: "gen_random_uuid()" },
-        { name: "user_id", type: "uuid", tags: ["FK"], note: "→ users.id ON DELETE CASCADE" },
+        { name: "user_id", type: "uuid", tags: ["FK"], note: "â†’ users.id ON DELETE CASCADE" },
         { name: "name", type: "text", tags: [], note: "Product title" },
         { name: "scent", type: "text", tags: [], note: "Scent or style description" },
         { name: "price", type: "numeric(10,2)", tags: [], note: "Default unit price" },
@@ -345,8 +345,8 @@
       columns: [
         { name: "id", type: "uuid", tags: ["PK"], note: "gen_random_uuid()" },
         { name: "order_number", type: "text", tags: ["UQ"], note: "Human-facing id, e.g. ORD-1065" },
-        { name: "user_id", type: "uuid", tags: ["FK"], note: "→ users.id ON DELETE CASCADE" },
-        { name: "product_id", type: "uuid", tags: ["FK", "NULL"], note: "→ products.id ON DELETE SET NULL" },
+        { name: "user_id", type: "uuid", tags: ["FK"], note: "â†’ users.id ON DELETE CASCADE" },
+        { name: "product_id", type: "uuid", tags: ["FK", "NULL"], note: "â†’ products.id ON DELETE SET NULL" },
         { name: "product_name_snapshot", type: "text", tags: [], note: "Immutable product name at order time" },
         { name: "unit_price_snapshot", type: "numeric(10,2)", tags: [], note: "Immutable price at order time" },
         { name: "quantity", type: "integer", tags: [], note: "CHECK (quantity > 0); capped by available stock" },
@@ -373,7 +373,7 @@
       id: "users-accounts", from: "users", to: "accounts",
       fromSide: "left", toSide: "right", fromOffset: -52, toOffset: 0,
       cardFrom: "1", cardTo: "N", pair: "1 : N", label: "OAuth identities",
-      paragraph: "A user can link many OAuth identities — Google, Microsoft, and Apple — while a credentials-only demo user may have none. accounts.user_id is required and references users.id with ON DELETE CASCADE, so deleting a user removes their linked accounts. The pair (provider, provider_account_id) is unique, which prevents the same external identity from being attached to more than one user."
+      paragraph: "A user can link OAuth identities such as Google, while a credentials-only user may have none. accounts.user_id is required and references users.id with ON DELETE CASCADE, so deleting a user removes their linked accounts. The pair (provider, provider_account_id) is unique, which prevents the same external identity from being attached to more than one user."
     },
     {
       id: "users-sessions", from: "users", to: "sessions",
@@ -391,7 +391,7 @@
       id: "users-products", from: "users", to: "products",
       fromSide: "right", toSide: "left", fromOffset: -42, toOffset: 0,
       cardFrom: "1", cardTo: "N", pair: "1 : N", label: "product catalog",
-      paragraph: "A user builds a private catalog and may add many products; each product belongs to one user. products.user_id is required with ON DELETE CASCADE, so removing a user removes their catalog. starting_stock is the session starting quantity — available stock is calculated by subtracting quantities reserved by current orders — which is why no separate stock-movement table is needed for this phase."
+      paragraph: "A user builds a private catalog and may add many products; each product belongs to one user. products.user_id is required with ON DELETE CASCADE, so removing a user removes their catalog. starting_stock is the session starting quantity â€” available stock is calculated by subtracting quantities reserved by current orders â€” which is why no separate stock-movement table is needed for this phase."
     },
     {
       id: "users-orders", from: "users", to: "orders",
@@ -576,7 +576,7 @@
 
   function relationCard(r) {
     return '<button class="relcard" data-action="rel" data-id="' + r.id + '">' +
-      '<span class="top"><span class="pair">' + tableById[r.from].name + " → " + tableById[r.to].name +
+      '<span class="top"><span class="pair">' + tableById[r.from].name + " â†’ " + tableById[r.to].name +
       '</span><span class="pill">' + r.pair + "</span></span>" +
       "<p>" + r.paragraph + "</p></button>";
   }
@@ -607,7 +607,7 @@
       }
     });
     panel.innerHTML =
-      '<button class="btn" data-action="overview">← All relationships</button>' +
+      '<button class="btn" data-action="overview">â† All relationships</button>' +
       '<p class="eyebrow" style="margin-top:16px">Table</p>' +
       "<h2>" + t.name + "</h2>" +
       '<p class="lead">' + t.purpose + "</p>" +
@@ -615,7 +615,7 @@
       '<div class="section-title">Columns</div>' +
       '<table class="cols-table"><thead><tr><th>Column</th><th>Type</th><th>Keys</th></tr></thead><tbody>' +
       t.columns.map(function (c) {
-        return "<tr><td>" + c.name + "</td><td>" + c.type + "</td><td>" + (c.tags.join(" · ") || "—") + "</td></tr>";
+        return "<tr><td>" + c.name + "</td><td>" + c.type + "</td><td>" + (c.tags.join(" Â· ") || "â€”") + "</td></tr>";
       }).join("") +
       "</tbody></table>" +
       '<p class="lead" style="margin-top:10px;font-size:11.5px">Hover a column in the diagram for its note.</p>' +
@@ -636,14 +636,14 @@
       }
     });
     panel.innerHTML =
-      '<button class="btn" data-action="overview">← All relationships</button>' +
+      '<button class="btn" data-action="overview">â† All relationships</button>' +
       '<p class="eyebrow" style="margin-top:16px">Relationship ' + r.pair + "</p>" +
-      "<h2>" + tableById[r.from].name + " → " + tableById[r.to].name + "</h2>" +
+      "<h2>" + tableById[r.from].name + " â†’ " + tableById[r.to].name + "</h2>" +
       '<p class="lead">' + r.label + "</p>" +
       '<div class="note">' + r.paragraph + "</div>" +
       '<div class="section-title">Endpoints</div>' +
-      '<button class="tablecard" data-action="table" data-id="' + r.from + '">' + tableById[r.from].name + " · " + r.cardFrom + "</button>" +
-      '<button class="tablecard" data-action="table" data-id="' + r.to + '">' + tableById[r.to].name + " · " + r.cardTo + "</button>";
+      '<button class="tablecard" data-action="table" data-id="' + r.from + '">' + tableById[r.from].name + " Â· " + r.cardFrom + "</button>" +
+      '<button class="tablecard" data-action="table" data-id="' + r.to + '">' + tableById[r.to].name + " Â· " + r.cardTo + "</button>";
   }
 
   panel.addEventListener("click", function (event) {
@@ -783,3 +783,4 @@
 </script>
 </body>
 </html>
+

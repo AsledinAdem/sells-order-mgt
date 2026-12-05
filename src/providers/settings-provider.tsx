@@ -4,12 +4,15 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
 
 import { saveWorkspaceSettings } from "@/db/actions/settings";
+import { loadDemoData, saveDemoData } from "@/lib/demo";
+import { getDemoDashboardData } from "@/lib/demo-data";
 import type { ActionResult } from "@/lib/errors";
 import {
   detectTimeZone,
@@ -32,25 +35,43 @@ const SettingsContext = createContext<SettingsContextValue | null>(null);
 export function SettingsProvider({
   initialSettings,
   defaultName,
+  demoMode = false,
   children,
 }: {
   initialSettings: WorkspaceSettings | null;
   defaultName: string;
+  demoMode?: boolean;
   children: ReactNode;
 }) {
   const [settings, setSettings] = useState<WorkspaceSettings | null>(
     initialSettings,
   );
 
-  const saveSettings = useCallback(async (nextSettings: WorkspaceSettings) => {
-    const result = await saveWorkspaceSettings(nextSettings);
+  useEffect(() => {
+    if (!demoMode) return;
+    const stored = loadDemoData();
+    if (stored?.settings) setSettings(stored.settings);
+  }, [demoMode]);
 
-    if (result.ok) {
-      setSettings(result.data);
-    }
+  const saveSettings = useCallback(
+    async (nextSettings: WorkspaceSettings) => {
+      if (demoMode) {
+        setSettings(nextSettings);
+        const stored = loadDemoData() ?? getDemoDashboardData();
+        saveDemoData({ ...stored, settings: nextSettings });
+        return { ok: true as const, data: nextSettings };
+      }
 
-    return result;
-  }, []);
+      const result = await saveWorkspaceSettings(nextSettings);
+
+      if (result.ok) {
+        setSettings(result.data);
+      }
+
+      return result;
+    },
+    [demoMode],
+  );
 
   const resolved = useMemo<ResolvedWorkspaceSettings>(() => {
     if (settings) {

@@ -18,7 +18,7 @@ Built with **Next.js 16**, **TypeScript**, **Tailwind CSS v4**, **Lucide** icons
 - **View order modal** with full customer and order details plus a status timeline.
 - **Delete confirmation modal** that shows the selected order details before removal.
 - **Workspace settings** (company name, display name, currency, time zone) saved per user in PostgreSQL, with a blocking first-run setup step.
-- **Real email/password authentication** with hashed passwords, plus persisted Google / Microsoft / Apple OAuth accounts when credentials are configured.
+- **Real email/password authentication** with hashed passwords, plus persisted Google OAuth accounts when credentials are configured.
 - **Password reset** with single-use, expiring tokens. Links are printed to the server console in development; set `RESEND_API_KEY` and `EMAIL_FROM` to send them with Resend.
 - **Per-user data isolation.** Orders, products, and settings are scoped to the signed-in user's workspace.
 - **Responsive layout** for desktop, tablet, and mobile, with a subtle warm ivory / charcoal / amber theme.
@@ -119,11 +119,9 @@ Common commands:
 - Password-reset links are stored in `verification_tokens`, expire after one hour, and are deleted after use.
 - Without `RESEND_API_KEY` and `EMAIL_FROM`, reset links are logged to the server console in development. Production should configure email delivery.
 
-## OAuth providers
+## Google sign-in
 
-The Google, Microsoft, and Apple buttons are always visible. Each provider becomes active as soon as its credentials exist in `.env.local`; until then, clicking it shows a toast naming the environment variables to add. Auth.js uses the provider's official flow, and first-time OAuth users are provisioned automatically.
-
-### Google
+The Google button is always visible. It becomes active as soon as its credentials exist in `.env.local`; until then, clicking it shows a toast naming the environment variables to add. Auth.js uses Google's official flow, and first-time Google users are provisioned automatically.
 
 1. Create an OAuth client at <https://console.cloud.google.com/apis/credentials>.
 2. Add the authorised redirect URI:
@@ -135,32 +133,7 @@ AUTH_GOOGLE_ID=
 AUTH_GOOGLE_SECRET=
 ```
 
-### Microsoft Entra ID
-
-1. Register an app at <https://entra.microsoft.com>.
-2. Add the redirect URI:
-   `http://localhost:3000/api/auth/callback/microsoft-entra-id`
-3. Set:
-
-```bash
-AUTH_MICROSOFT_ENTRA_ID_ID=
-AUTH_MICROSOFT_ENTRA_ID_SECRET=
-AUTH_MICROSOFT_ENTRA_ID_ISSUER=https://login.microsoftonline.com/common/v2.0
-```
-
-### Apple
-
-1. Create a Services ID at <https://developer.apple.com/account/resources/identifiers>.
-2. Add the redirect URI:
-   `http://localhost:3000/api/auth/callback/apple`
-3. Set:
-
-```bash
-AUTH_APPLE_ID=
-AUTH_APPLE_SECRET=
-```
-
-For production, replace `http://localhost:3000` with your deployed URL in both the provider console and environment configuration.
+For production, replace `http://localhost:3000` with your deployed URL in both the Google Console and environment configuration.
 
 ## Scripts
 

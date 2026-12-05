@@ -4,6 +4,7 @@ import { ChevronDown, Loader2, LogOut, Settings } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 
+import { clearDemoData } from "@/lib/demo";
 import { cn, getInitials } from "@/lib/utils";
 
 export function UserMenu({
@@ -45,6 +46,7 @@ export function UserMenu({
     setSigningOut(true);
 
     try {
+      clearDemoData();
       await signOut({ callbackUrl: "/login" });
     } finally {
       setSigningOut(false);
