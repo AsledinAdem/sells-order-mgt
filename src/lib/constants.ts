@@ -1,4 +1,4 @@
-export const APP_NAME = "Order Desk";
+﻿export const APP_NAME = "Order Desk";
 export const APP_TAGLINE = "Sales order management";
 
 export const ORDERS_PER_PAGE = 8;
@@ -27,9 +27,9 @@ export const CURRENCIES = [
   "TRY",
 ] as const;
 
-export type CurrencyCode = (typeof CURRENCIES)[number];
+export type CurrencyCode = string;
 
-export const CURRENCY_META: Record<CurrencyCode, { label: string }> = {
+export const CURRENCY_META: Record<string, { label: string }> = {
   USD: { label: "US Dollar" },
   EUR: { label: "Euro" },
   ETB: { label: "Ethiopian Birr" },
@@ -66,9 +66,9 @@ export const TIME_ZONE_OPTIONS = [
   { value: "America/Denver", label: "Denver" },
   { value: "America/Los_Angeles", label: "Los Angeles" },
   { value: "America/Toronto", label: "Toronto" },
-  { value: "America/Sao_Paulo", label: "São Paulo" },
+  { value: "America/Sao_Paulo", label: "SÃ£o Paulo" },
   { value: "America/Mexico_City", label: "Mexico City" },
-  { value: "America/Bogota", label: "Bogotá" },
+  { value: "America/Bogota", label: "BogotÃ¡" },
   { value: "Europe/London", label: "London" },
   { value: "Europe/Paris", label: "Paris" },
   { value: "Europe/Berlin", label: "Berlin" },
@@ -96,3 +96,4 @@ export const TIME_ZONE_OPTIONS = [
   { value: "Australia/Perth", label: "Perth" },
   { value: "Pacific/Auckland", label: "Auckland" },
 ] as const;
+

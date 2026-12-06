@@ -60,6 +60,7 @@ export function SettingsModal({
     register,
     handleSubmit,
     watch,
+    setValue,
     setError,
     clearErrors,
     formState: { errors, isSubmitting },
@@ -75,6 +76,11 @@ export function SettingsModal({
 
   const companyName = watch("companyName");
   const displayName = watch("displayName");
+  const currencyValue = watch("currency");
+  const isKnownCurrency = (CURRENCIES as readonly string[]).includes(currencyValue ?? "");
+  const [customCurrency, setCustomCurrency] = useState(
+    () => !((CURRENCIES as readonly string[]).includes(resolved.currency)),
+  );
 
   async function submit(values: WorkspaceSettings) {
     setFormError(null);
@@ -221,13 +227,47 @@ export function SettingsModal({
             required
             error={errors.currency?.message}
           >
-            <Select id="currency" {...register("currency")}>
-              {CURRENCIES.map((currency) => (
-                <option key={currency} value={currency}>
-                  {currency} — {CURRENCY_META[currency].label}
-                </option>
-              ))}
-            </Select>
+            <div className="space-y-2">
+              <input type="hidden" {...register("currency")} />
+              <Select
+                id="currency"
+                value={customCurrency ? "__custom__" : (isKnownCurrency ? currencyValue : "__custom__")}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "__custom__") {
+                    setCustomCurrency(true);
+                    if (isKnownCurrency) setValue("currency", "", { shouldValidate: true });
+                    return;
+                  }
+                  setCustomCurrency(false);
+                  setValue("currency", v, { shouldValidate: true });
+                }}
+              >
+                {CURRENCIES.map((currency) => (
+                  <option key={currency} value={currency}>
+                    {currency} - {CURRENCY_META[currency]?.label ?? currency}
+                  </option>
+                ))}
+                {!isKnownCurrency && currencyValue && !customCurrency ? (
+                  <option value={currencyValue}>{currencyValue}</option>
+                ) : null}
+                <option value="__custom__">Custom code...</option>
+              </Select>
+              {customCurrency ? (
+                <Input
+                  id="currency-custom"
+                  placeholder="e.g. SAR"
+                  value={currencyValue ?? ""}
+                  onChange={(e) =>
+                    setValue("currency", e.target.value.toUpperCase(), {
+                      shouldValidate: true,
+                    })
+                  }
+                  invalid={Boolean(errors.currency)}
+                  aria-label="Custom currency code"
+                />
+              ) : null}
+            </div>
           </Field>
 
           <Field

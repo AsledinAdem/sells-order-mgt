@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-import { CURRENCIES } from "@/lib/constants";
+const currencyCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .min(3, "Enter a currency code.")
+  .max(6, "Keep the currency code short.")
+  .regex(/^[A-Z][A-Z0-9]{2,5}$/, "Use a valid currency code (e.g. USD).");
 
 export const workspaceSettingsSchema = z.object({
   companyName: z
@@ -13,7 +19,7 @@ export const workspaceSettingsSchema = z.object({
     .trim()
     .min(2, "Enter the name you want to show.")
     .max(60, "Keep your name under 60 characters."),
-  currency: z.enum(CURRENCIES),
+  currency: currencyCodeSchema,
   timeZone: z
     .string()
     .min(1, "Select a time zone.")

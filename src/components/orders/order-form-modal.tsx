@@ -1,8 +1,8 @@
-"use client";
+﻿"use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Lock } from "lucide-react";
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -12,7 +12,13 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
-import { COUNTRIES, getCountry, getCountryFlag } from "@/lib/countries";
+import {
+  COUNTRIES,
+  getCountry,
+  getCountryFlag,
+  loadCountries,
+  type Country,
+} from "@/lib/countries";
 import type { ActionResult } from "@/lib/errors";
 import { formatMoney, formatOrderDate } from "@/lib/format";
 import {
@@ -76,6 +82,20 @@ export function OrderFormModal({
   const { products } = useProducts();
   const { orders } = useOrders();
   const [formError, setFormError] = useState<string | null>(null);
+  const [countries, setCountries] = useState<Country[]>(COUNTRIES);
+  const [countryQuery, setCountryQuery] = useState("");
+  const [countryOpen, setCountryOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadCountries().then((list) => {
+      if (active) setCountries(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const {
     register,
     handleSubmit,
@@ -111,6 +131,21 @@ export function OrderFormModal({
 
   const quantity = watch("quantity");
   const unitPrice = watch("unitPrice");
+  const selectedCountryIso = watch("countryIso") ?? "US";
+  const selectedCountry = getCountry(selectedCountryIso, countries);
+  const filteredCountries = countries.filter((country) => {
+    const q = countryQuery.trim().toLowerCase();
+    if (!q) return true;
+    const dialDigits = country.dial.replace(/\D/g, "");
+    const qDigits = q.replace(/[^\d]/g, "");
+    return (
+      country.name.toLowerCase().includes(q) ||
+      country.iso.toLowerCase().includes(q) ||
+      country.dial.toLowerCase().includes(q) ||
+      (qDigits.length > 0 && dialDigits.includes(qDigits))
+    );
+  });
+
   const productId = watch("productId");
 
   const savedProduct = products.find(
@@ -256,7 +291,7 @@ export function OrderFormModal({
           <Button type="submit" form="order-form" disabled={isSubmitting}>
             {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : null}
             {isSubmitting
-              ? "Saving…"
+              ? "Savingâ€¦"
               : mode === "add"
                 ? "Create order"
                 : "Save changes"}
@@ -322,24 +357,60 @@ export function OrderFormModal({
           </Field>
 
           <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-3">
-            <Field
-              label="Country code"
-              htmlFor="countryIso"
-              required
-              error={errors.countryIso?.message}
-            >
-              <Select
-                id="countryIso"
+          <Field
+            label="Country code"
+            htmlFor="country-search"
+            required
+            error={errors.countryIso?.message}
+          >
+            <div className="relative">
+              <input type="hidden" {...register("countryIso")} />
+              <Input
+                id="country-search"
+                value={countryOpen ? countryQuery : `${getCountryFlag(selectedCountry.iso)} ${selectedCountry.name} (${selectedCountry.dial})`}
+                onChange={(e) => {
+                  setCountryQuery(e.target.value);
+                  setCountryOpen(true);
+                }}
+                onFocus={() => {
+                  setCountryQuery("");
+                  setCountryOpen(true);
+                }}
+                onBlur={() => {
+                  window.setTimeout(() => setCountryOpen(false), 120);
+                }}
+                placeholder="Type to search country..."
                 invalid={Boolean(errors.countryIso)}
-                {...register("countryIso")}
-              >
-                {COUNTRIES.map((country) => (
-                  <option key={country.iso} value={country.iso}>
-                    {getCountryFlag(country.iso)} {country.name} ({country.dial})
-                  </option>
-                ))}
-              </Select>
-            </Field>
+                aria-invalid={Boolean(errors.countryIso)}
+                autoComplete="off"
+              />
+              {countryOpen ? (
+                <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-line bg-white py-1 shadow-lg">
+                  {filteredCountries.length > 0 ? (
+                    filteredCountries.map((country) => (
+                      <button
+                        key={country.iso}
+                        type="button"
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-ink hover:bg-stone-50"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setValue("countryIso", country.iso, { shouldValidate: true });
+                          setCountryQuery("");
+                          setCountryOpen(false);
+                        }}
+                      >
+                        <span>{getCountryFlag(country.iso)}</span>
+                        <span className="min-w-0 flex-1 truncate">{country.name}</span>
+                        <span className="shrink-0 text-muted">{country.dial}</span>
+                      </button>
+                    ))
+                  ) : (
+                    <p className="px-3 py-2 text-[13px] text-muted">No country found.</p>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          </Field>
 
             <Field
               label="Phone number"
@@ -363,7 +434,7 @@ export function OrderFormModal({
           <p className="-mt-1 text-right text-[13px] text-muted">
             Selected code:{" "}
             <span className="font-medium text-ink">
-              {getCountry(watch("countryIso") ?? "US").dial}
+              {getCountry(watch("countryIso") ?? "US", countries).dial}
             </span>
           </p>
         </section>
@@ -390,7 +461,7 @@ export function OrderFormModal({
               onChange={handleProductChange}
             >
               <option value="" disabled>
-                Select a product…
+                Select a productâ€¦
               </option>
               {selectableProducts.map((product) => (
                 <option
@@ -402,7 +473,7 @@ export function OrderFormModal({
                       product.id !== order?.productId)
                   }
                 >
-                  {product.name} — {formatMoney(product.price, resolved.currency)}
+                  {product.name} â€” {formatMoney(product.price, resolved.currency)}
                   {(availability.get(product.id) ?? 0) <= 0 &&
                   product.id !== order?.productId
                     ? " (Out of stock)"
@@ -517,7 +588,7 @@ export function OrderFormModal({
               </p>
               <p className="mt-0.5 truncate text-[13px] text-brand-strong/75">
                 {selectedProduct
-                  ? `${safeQuantity || 0} × ${formatMoney(safeUnitPrice, resolved.currency)} · ${selectedProduct.name}`
+                  ? `${safeQuantity || 0} Ã— ${formatMoney(safeUnitPrice, resolved.currency)} Â· ${selectedProduct.name}`
                   : "Select a product to see the total."}
               </p>
             </div>
@@ -529,7 +600,7 @@ export function OrderFormModal({
 
         {order ? (
           <p className="text-xs text-muted">
-            Created {formatOrderDate(order.createdAt, resolved.timeZone).date} ·{" "}
+            Created {formatOrderDate(order.createdAt, resolved.timeZone).date} Â·{" "}
             {order.id}
           </p>
         ) : null}
@@ -537,3 +608,4 @@ export function OrderFormModal({
     </Modal>
   );
 }
+
